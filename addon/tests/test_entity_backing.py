@@ -118,6 +118,10 @@ PASSTHROUGH_ATTESTED = {
     "sealDoorState": "T6 capture 2026-08-11: 3475 posts, values 0 / 1 (179)",
     "boxStoreState": "T6 capture 2026-08-11: 3475 posts, values 0 (3470) / 2 (5)",
     "packageCount": "T6 capture 2026-08-11: 3475 posts, values 10 and 9",
+    # Where the camera points. Firmware only, no capture has it yet: `ctrl`'s
+    # state builder writes it straight after `baggingState`, with no branch
+    # between the two, so a box that sends one sends both.
+    "cameraPosition": "T6 ctrl T6-262561: web_get_state_cjson <- pk_motor_curr_location",
     # In real T5 `ctrl`, and in all 1254 captured litter snapshots.
     "sprayState": "T5 ctrl string table; 1254/1254 captured snapshots",
     "boxState": "T5 ctrl string table; 1254/1254 captured snapshots",

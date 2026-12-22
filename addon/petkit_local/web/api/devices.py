@@ -339,7 +339,8 @@ async def api_send_command(request: web.Request) -> web.Response:
         if not suffix or envelope is None:
             return web.json_response({"error": "need action, entity+value, or suffix+payload"}, status=400)
 
-    return await _deliver(hub, bridge, d, suffix, envelope, transport)
+    return await _deliver(hub, bridge, d, suffix, envelope, transport,
+                          api_url=request.app["cfg"].get("api_url", ""))
 
 
 _TZ_MIN, _TZ_MAX = -12.0, 14.0

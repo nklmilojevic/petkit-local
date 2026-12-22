@@ -17,8 +17,10 @@ from typing import Any
 
 from aiohttp import web
 
-from petkit_local.devices.base import Device, split_bucket_authority
+from petkit_local.devices.base import Device, Refused, split_bucket_authority
+from petkit_local.ha.commands import CAMERA_PTZ
 from petkit_local.http.proxy import resolve_upstream
+from petkit_local.patchers.ptz import send_ptz
 from petkit_local.utils.coerce import to_int
 
 log = logging.getLogger(__name__)
@@ -95,14 +97,21 @@ async def _json_body(request: web.Request) -> dict[str, Any]:
 
 
 async def _deliver(hub, bridge, d, suffix: str, envelope: Any,
-                   transport: str = "auto") -> web.Response:
+                   transport: str = "auto", api_url: str = "") -> web.Response:
     """Send one already-built envelope, by whichever transport is live.
 
     Shared by every panel write rather than copied per endpoint: the fallback
     from MQTT to the heartbeat queue is the part that must not diverge. A failed
     publish is not an error to the caller — the device picks the command up on
     its next poll either way — so `delivered` reports what actually happened.
+
+    Args:
+        api_url: This add-on's base URL. Read only for a `CAMERA_PTZ` command,
+            whose shell command names where the box fetches its helper.
     """
+    if suffix == CAMERA_PTZ:
+        return await _deliver_camera_turn(hub, bridge, d, envelope, transport, api_url)
+
     if transport == "auto":
         mqtt_live = d.mqtt_connected and bridge is not None and getattr(bridge, "_client", None)
         transport = "mqtt" if mqtt_live else "heartbeat"
@@ -128,6 +137,26 @@ async def _deliver(hub, bridge, d, suffix: str, envelope: Any,
     hub.record_command(d.petkit_id, delivered, f"{suffix} {json.dumps(params)[:80]}")
     clean = {k: v for k, v in envelope.items() if k != "_service_suffix"} if isinstance(envelope, dict) else envelope
     return web.json_response({"ok": True, "delivered": delivered, "suffix": suffix, "envelope": clean})
+
+
+async def _deliver_camera_turn(hub, bridge, d, envelope: Any, transport: str,
+                               api_url: str) -> web.Response:
+    """`_deliver` for a T6 camera turn, which is a shell command, not a publish.
+
+    The transport vocabulary is kept: forcing "heartbeat" queues it even with a
+    live session, and `delivered` reads "mqtt" or "heartbeat-queue" as for any
+    other write.
+    """
+    action = envelope.get("ptz", "") if isinstance(envelope, dict) else ""
+    try:
+        sent, command = await send_ptz(
+            d, action, None if transport == "heartbeat" else bridge, api_url)
+    except Refused as exc:
+        return web.json_response({"error": str(exc)}, status=400)
+    delivered = "mqtt" if sent == "mqtt" else "heartbeat-queue"
+    hub.record_command(d.petkit_id, delivered, f"{CAMERA_PTZ} {action}")
+    return web.json_response({"ok": True, "delivered": delivered, "suffix": CAMERA_PTZ,
+                              "envelope": {"ptz": action, "run_cmd": command}})
 
 
 async def _pets_by_id(request: web.Request) -> dict[int, dict[str, Any]]:

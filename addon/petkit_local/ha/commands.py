@@ -7,7 +7,9 @@ returns ``(service_suffix, mqtt_envelope)`` — the caller publishes it to
 if the MQTT bridge is down). This matches the reference localkit stack, which
 delivers ALL real-time control over MQTT `thing/service/*` topics, not heartbeat.
 
-- **button**  -> a named action (litter start/end, feed, …).
+- **button**  -> a named action (litter start/end, feed, …). The one exception
+  to the publish rule is `CAMERA_PTZ`, a shell command delivered by
+  `patchers/ptz.py` instead.
 - **switch/number/select** -> a settings write via `property.set`, with an
   optimistic local update so the HA entity reflects it immediately.
 - **text** (schedules) -> raw JSON written to device config, served by
@@ -175,6 +177,19 @@ def _device_power(on: bool) -> Command:
     return ("power", _envelope("thing.service.power", {"power_action": int(on)}))
 
 
+#: Not a `thing/service` suffix. Turning the Purobot Ultra's camera is a shell
+#: command for the box's own `ctrl`, not a service it exposes, and building it
+#: needs the address the box fetches the helper from, which a command builder
+#: does not know. So a command under this suffix is never published: the router
+#: and the panel hand its `ptz` verb to `patchers/ptz.py::send_ptz` instead.
+CAMERA_PTZ = "camera_ptz"
+
+
+def _camera_ptz(action: str) -> Command:
+    """Turn the camera with one of `patchers/ptz.py::ACTIONS`."""
+    return (CAMERA_PTZ, {"ptz": action})
+
+
 #: Actions that are not one family's. Merged into `ALL_ACTIONS` alongside the
 #: per-category tables, so the litter and fountain buttons resolve to one
 #: implementation instead of two copies that can drift.
@@ -202,6 +217,14 @@ LITTER_ACTIONS = {
     "light": lambda device: _litter_start(7),
     "pack_waste": lambda device: _litter_start(8),
     "open_sealed_door": lambda device: _litter_start(11),
+    # The T6's camera motor, driven the way the app's live view drives it
+    # (`patchers/ptz.py`). Each was tried on a T6 before it got a button.
+    "camera_flip": lambda device: _camera_ptz("flip"),
+    "camera_turn_left": lambda device: _camera_ptz("left"),
+    "camera_turn_right": lambda device: _camera_ptz("right"),
+    "camera_nudge_left": lambda device: _camera_ptz("step-left"),
+    "camera_nudge_right": lambda device: _camera_ptz("step-right"),
+    "camera_stop": lambda device: _camera_ptz("stop"),
     # no localkit reference; best-effort control verbs
     "pause": lambda device: _litter_ctrl("stop_action", 0),
     "resume": lambda device: _litter_ctrl("continue_action", 0),

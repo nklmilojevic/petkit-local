@@ -19,7 +19,8 @@ import logging
 from typing import TYPE_CHECKING, Any, AsyncIterable, Iterable
 
 from petkit_local.devices.ble import ble_command_for
-from petkit_local.ha.commands import Refused, handle_ha_command
+from petkit_local.ha.commands import CAMERA_PTZ, Refused, handle_ha_command
+from petkit_local.patchers.ptz import send_ptz
 from petkit_local.utils.coerce import to_int
 from petkit_local.utils.logtext import excerpt
 
@@ -251,7 +252,15 @@ class CommandRouter:
 
         # Deliver to the device: real-time over MQTT if the device has an active
         # MQTT session, else queue for the next HTTP heartbeat poll.
-        if result:
+        if result and result[0] == CAMERA_PTZ:
+            # A shell command, not a service publish — see `ha/commands.py`.
+            # `send_ptz` makes the same MQTT-or-heartbeat choice itself.
+            try:
+                await send_ptz(device, result[1].get("ptz", ""), self._command_sink,
+                               getattr(self._command_sink, "api_url", ""))
+            except Refused as exc:
+                log.warning("Refused camera command for device %d: %s", device_id, exc)
+        elif result:
             service_suffix, mqtt_payload = result
             device_on_mqtt = self._command_sink is not None and device.mqtt_connected
             if device_on_mqtt:

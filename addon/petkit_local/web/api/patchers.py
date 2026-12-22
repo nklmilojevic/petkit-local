@@ -14,7 +14,6 @@ from __future__ import annotations
 import asyncio
 import logging
 from typing import TYPE_CHECKING, Any
-from urllib.parse import urlparse
 
 from aiohttp import web
 
@@ -26,7 +25,8 @@ from petkit_local.patchers.cloud import PATCHER_INFO as CLOUD_PATCHER, patch_clo
 from petkit_local.patchers.common import (
     DEVICE_HTTPD_PORT, TALK_SINK_NAME, TALK_SINK_SCRIPT, app_init_wrapper_path,
     build_wrapper_remove_cmd, cleanup_staged, detect_patch_storage_dir,
-    download_from_device, ensure_space_for, generate_app_init_wrapper, md5hex,
+    download_base_for, download_from_device, ensure_space_for,
+    generate_app_init_wrapper, md5hex,
     patched_file_path, patcher_device_files, send_run_cmd, stage_file,
     wait_for_heartbeat,
 )
@@ -143,8 +143,9 @@ async def api_patcher_apply(request: web.Request) -> web.Response:
         return web.json_response({"error": "api_url not configured"}, status=500)
 
     # Extract host:port from api_url for the device to wget from
-    parsed = urlparse(api_url)
-    download_base = f"http://{parsed.hostname}:{parsed.port or 80}/patcher/download/{did}"
+    download_base = download_base_for(api_url, did)
+    if download_base is None:
+        return web.json_response({"error": "api_url names no host"}, status=500)
 
     # Launch as a background task — the UI tracks progress via WS events. A
     # patcher run outlives its request by minutes (it sleeps between device

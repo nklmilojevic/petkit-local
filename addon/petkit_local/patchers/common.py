@@ -17,6 +17,7 @@ import secrets
 import time
 from collections.abc import Sequence
 from typing import Any
+from urllib.parse import urlparse
 
 import aiohttp
 
@@ -430,6 +431,19 @@ def cleanup_staged(filename: str, device_id: int) -> None:
         os.unlink(path)
     except OSError:
         pass
+
+
+def download_base_for(api_url: str, device_id: int) -> str | None:
+    """The URL a device fetches its staged files from.
+
+    Built from `api_url` because that is the address the device already reaches
+    us on; `http/server.py::handle_patcher_download` answers under it. None when
+    `api_url` names no host, since there is then no address to give the device.
+    """
+    parsed = urlparse(api_url or "")
+    if not parsed.hostname:
+        return None
+    return f"http://{parsed.hostname}:{parsed.port or 80}/patcher/download/{device_id}"
 
 
 def get_staged_path(filename: str, device_id: int) -> str | None:
