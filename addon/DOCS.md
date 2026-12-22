@@ -147,6 +147,26 @@ There is no snapshot URL: the device answers every path with the same video
 stream, so the MQTT camera entity stays empty and the sensor carries the URL
 instead.
 
+### Turning the Purobot Ultra's camera
+
+The T6's camera turns through 180°, and its device page has the PetKit app's
+live-view controls for it as buttons: **Camera Flip** swings it all the way to
+one end, and to the other end on the next press. **Camera Turn Left/Right**
+turn it about 72°, so crossing the whole range takes more than one press.
+**Camera Nudge Left/Right** move it about 5°, and **Camera Stop** ends a turn.
+No patcher is needed.
+
+**Camera Position** shows which third of the range the camera points into:
+Left, Middle or Right. The box sends it with its regular state reports, so it
+can trail a turn by about a minute.
+
+The app sent these over Agora, which leaving the cloud removes, so instead the
+add-on has the box run a small helper that hands the same command to its own
+motor control. The helper ships with the add-on; the first press after a boot
+fetches it into the box's RAM, and a reboot clears it. The box ignores a turn
+while privacy mode has the camera locked, or while its own routines are using
+the motor.
+
 ## Provisioning over Bluetooth
 
 The **Provision** tab hands a device its Wi-Fi credentials, a custom `apiServers`

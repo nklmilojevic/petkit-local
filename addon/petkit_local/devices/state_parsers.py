@@ -452,6 +452,11 @@ def _parse_litter_camera(body: dict[str, Any], device_type: str = "") -> dict[st
         # invented. `ha/entities/sensors.py` publishes them for `t6` only.
         "packageState", "packState", "baggingState",
         "sealDoorState", "boxStoreState", "packageCount",
+        # Which third of its 180° the T6's camera points into: 0 left, 1
+        # middle, 2 right, 255 when `ctrl`'s own step count is out of range.
+        # From the T6 firmware, not a capture: `ctrl` writes it into every
+        # state it sends, straight after `baggingState`. See `patchers/ptz.py`.
+        "cameraPosition",
         # The raw reset stamps, not just the countdowns derived from them:
         # `to_device_info` echoes `sprayResetTime` straight back to the device,
         # and `apply_consumable_state` needs to see what the box reported to
@@ -685,7 +690,7 @@ def normalize_property_params(device_type: str, params: dict[str, Any]) -> dict[
     # Kept in step with `_parse_litter_camera`'s list by hand — the two
     # transports share no table, and forgetting the second is the standard bug
     # in this module.
-    for key in ("cameraStatus", "sprayState", "boxState", "weightState",
+    for key in ("cameraStatus", "cameraPosition", "sprayState", "boxState", "weightState",
                 "refreshState", "ota",
                 "discernPic", "aiAnalyse",
                 "sprayResetTime", "liquidReset"):

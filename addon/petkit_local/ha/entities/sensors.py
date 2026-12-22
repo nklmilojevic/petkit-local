@@ -194,6 +194,17 @@ LITTER_PACKAGING_SENSORS = [
               value_path="state.packageCount", icon="mdi:counter"),
 ]
 
+#: Where the Purobot Ultra's camera points: which third of its 180° it is in,
+#: as the box reports it in every state (`ctrl`'s `pk_motor_curr_location`,
+#: cut at 833 and 1667 of 2500 steps). The labels follow the turn buttons, since
+#: Turn Left heads for 0. `ctrl`'s out-of-range code, 255, is left unmapped so it
+#: shows as itself. The step count itself is not reported. See `patchers/ptz.py`.
+LITTER_T6_CAMERA_SENSORS = [
+    EntityDef(component="sensor", key="camera_position", name="Camera Position",
+              value_path="state.cameraPosition", icon="mdi:pan-horizontal",
+              options=["Left", "Middle", "Right"], option_values=[0, 1, 2]),
+]
+
 FEEDER_SENSORS = [
     EntityDef(component="sensor", key="device_status", name="Device Status",
               value_path="state.workingState", icon="mdi:state-machine"),

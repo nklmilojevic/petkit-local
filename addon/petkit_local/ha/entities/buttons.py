@@ -59,6 +59,26 @@ LITTER_T6_BUTTONS = [
               icon="mdi:door-open"),
 ]
 
+#: The Purobot Ultra's camera turns, and these are the app's live-view controls
+#: for it: the flip to one end of its 180° and then the other, a turn either
+#: way (72°, so crossing the range takes more than one press), a 5° nudge, and
+#: stop. They are shell commands rather than services — see
+#: `patchers/ptz.py` for why and for the firmware behind each.
+LITTER_T6_CAMERA_BUTTONS = [
+    EntityDef(component="button", key="camera_flip", name="Camera Flip",
+              icon="mdi:camera-flip-outline"),
+    EntityDef(component="button", key="camera_turn_left", name="Camera Turn Left",
+              icon="mdi:arrow-left-bold-circle-outline"),
+    EntityDef(component="button", key="camera_turn_right", name="Camera Turn Right",
+              icon="mdi:arrow-right-bold-circle-outline"),
+    EntityDef(component="button", key="camera_nudge_left", name="Camera Nudge Left",
+              icon="mdi:chevron-left"),
+    EntityDef(component="button", key="camera_nudge_right", name="Camera Nudge Right",
+              icon="mdi:chevron-right"),
+    EntityDef(component="button", key="camera_stop", name="Camera Stop",
+              icon="mdi:stop-circle-outline"),
+]
+
 FEEDER_BUTTONS = [
     EntityDef(component="button", key="feed", name="Feed", icon="mdi:food"),
     EntityDef(component="button", key="reset_desiccant", name="Reset Desiccant", icon="mdi:restart"),

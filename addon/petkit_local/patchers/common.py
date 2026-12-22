@@ -17,6 +17,7 @@ import secrets
 import time
 from collections.abc import Sequence
 from typing import Any
+from urllib.parse import urlparse
 
 import aiohttp
 
@@ -430,6 +431,26 @@ def cleanup_staged(filename: str, device_id: int) -> None:
         os.unlink(path)
     except OSError:
         pass
+
+
+def download_base_for(api_url: str, device_id: int) -> str | None:
+    """The URL a device fetches its staged files from.
+
+    Built from `api_url` because that is the address the device already reaches
+    us on; `http/server.py::handle_patcher_download` answers under it. Plain
+    HTTP whatever `api_url`'s scheme: the T6's busybox, for one, has no TLS for
+    `wget` (no `ssl_client`). None when `api_url` names no host or its port does
+    not parse, since there is then no address to give the device (`urlparse`
+    raises on a bad port only once `.port` is read).
+    """
+    try:
+        parsed = urlparse(api_url or "")
+        host, port = parsed.hostname, parsed.port
+    except ValueError:
+        return None
+    if not host:
+        return None
+    return f"http://{host}:{port or 80}/patcher/download/{device_id}"
 
 
 def get_staged_path(filename: str, device_id: int) -> str | None:

@@ -87,9 +87,11 @@ class HAPublisher:
         Args:
             config: The add-on options dict. Read here: `ha_mqtt_host` (empty
                 disables HA publishing entirely), `ha_mqtt_port`,
-                `ha_mqtt_user`, `ha_mqtt_pass`, `ha_discovery_prefix` and
-                `media_root`. Every key is optional and defaulted, so a bare
-                `{}` yields a publisher that starts and immediately opts out.
+                `ha_mqtt_user`, `ha_mqtt_pass`, `ha_discovery_prefix`,
+                `media_root` and `api_url` (handed to the command router, for
+                the T6's camera turns). Every key is optional and defaulted, so
+                a bare `{}` yields a publisher that starts and immediately opts
+                out.
             ble_registry: Omit when the install has no BLE accessories — the
                 BLE `publish_*` methods then simply do nothing.
             hub: Web-panel event hub, notified when the watchdog takes a device
@@ -111,7 +113,8 @@ class HAPublisher:
         self._media_root = config.get("media_root", "/media/petkit")
         self._client = None
         self._connected = False
-        self._commands = CommandRouter(self, registry, ble_registry)
+        self._commands = CommandRouter(self, registry, ble_registry,
+                                       api_url=config.get("api_url", ""))
 
     @property
     def connected(self) -> bool:

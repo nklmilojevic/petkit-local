@@ -97,3 +97,26 @@ Fallback paths only — the patcher starts dropbear with
 Dropbear's licence requires its copyright notice to accompany binary
 redistributions, which is what `LICENSE.dropbear` is doing here. It is
 unaffected by this project's own GPL-3.0 licence.
+
+## `ptz-mipsel`
+
+The Purobot Ultra's (T6) camera-turning helper, behind the T6's Camera
+buttons (`petkit_local/patchers/ptz.py`). It puts the PetKit app's `ptz_ctrl`
+message on the box's own `/msg_dispatch_2` queue, where `ctrl` (which owns
+`/dev/motor`) acts on it exactly as it does for the app. Nothing is installed:
+the first press after a boot fetches it into `/tmp` over the patcher download
+path, and a reboot clears it. The box runs it only once its MD5 matches the one
+sent in the same command.
+
+| | |
+|---|---|
+| Source | [`ptz.c`](ptz.c), this project's own (GPL-3.0) |
+| Target | `ELF 32-bit LSB executable, MIPS32 rel2, static`, soft-float |
+| Devices | T6 |
+| Size | 56,520 bytes |
+| SHA-256 | `340fd595020e15572c56acee121c62ef2c9da76a9880b4852efcde155b1b68ab` |
+| Compiler | zig 0.17.1 (`ziglang` wheel), `-target mipsel-linux-musleabi -mcpu=mips32r2 -Os -static -s` |
+
+Rebuild with `bash build-ptz.sh` (needs Python 3 with its `venv` module; the
+script installs zig into a temporary venv and deletes it after). The build is
+reproducible: it must print the SHA-256 above.
