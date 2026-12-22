@@ -196,15 +196,6 @@ class MQTTBridge:
         """
         return bool(self._client)
 
-    @property
-    def api_url(self) -> str:
-        """This add-on's base URL as devices reach it, or "" when not configured.
-
-        Read by `ha/command_router.py` for the one command whose payload has to
-        name an address on us: a T6 camera turn fetches its helper from here.
-        """
-        return self._api_url
-
     async def publish_service(self, device: Device, topic_suffix: str,
                               envelope: dict) -> bool:
         """Publish one `thing/service/{topic_suffix}` frame, if there is a link.

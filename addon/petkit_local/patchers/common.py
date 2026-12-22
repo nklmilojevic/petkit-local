@@ -437,13 +437,20 @@ def download_base_for(api_url: str, device_id: int) -> str | None:
     """The URL a device fetches its staged files from.
 
     Built from `api_url` because that is the address the device already reaches
-    us on; `http/server.py::handle_patcher_download` answers under it. None when
-    `api_url` names no host, since there is then no address to give the device.
+    us on; `http/server.py::handle_patcher_download` answers under it. Plain
+    HTTP whatever `api_url`'s scheme: the T6's busybox, for one, has no TLS for
+    `wget` (no `ssl_client`). None when `api_url` names no host or its port does
+    not parse, since there is then no address to give the device (`urlparse`
+    raises on a bad port only once `.port` is read).
     """
-    parsed = urlparse(api_url or "")
-    if not parsed.hostname:
+    try:
+        parsed = urlparse(api_url or "")
+        host, port = parsed.hostname, parsed.port
+    except ValueError:
         return None
-    return f"http://{parsed.hostname}:{parsed.port or 80}/patcher/download/{device_id}"
+    if not host:
+        return None
+    return f"http://{host}:{port or 80}/patcher/download/{device_id}"
 
 
 def get_staged_path(filename: str, device_id: int) -> str | None:

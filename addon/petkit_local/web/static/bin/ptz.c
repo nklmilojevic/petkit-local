@@ -18,14 +18,13 @@
  *   i32 ptz_dir  -1 = left, 0 = stop, 1 = right
  *   i32 user id  the controlling app user; ctrl lets one user steer at a time
  *
- * Build: ./build-ptz.sh (static, musl, MIPS32r2 soft-float).
+ * Build: bash build-ptz.sh (static, musl, MIPS32r2 soft-float).
  */
 #include <errno.h>
 #include <fcntl.h>
 #include <mqueue.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #define CTRL_QUEUE "/msg_dispatch_2"
@@ -42,9 +41,7 @@ struct ptz_msg {
 
 static int usage(void)
 {
-    fprintf(stderr,
-            "usage: ptz left|right|stop|flip|step-left|step-right\n"
-            "       ptz raw <type 0|1|2> <dir -1|0|1> [uid]\n");
+    fprintf(stderr, "usage: ptz left|right|stop|flip|step-left|step-right\n");
     return 2;
 }
 
@@ -63,12 +60,7 @@ int main(int argc, char **argv)
     else if (!strcmp(a, "flip"))       { m.type = 2; m.dir = 0; }
     else if (!strcmp(a, "step-left"))  { m.type = 0; m.dir = -1; }
     else if (!strcmp(a, "step-right")) { m.type = 0; m.dir = 1; }
-    else if (!strcmp(a, "raw") && argc >= 4) {
-        m.type = atoi(argv[2]);
-        m.dir = atoi(argv[3]);
-        if (argc >= 5)
-            m.uid = atoi(argv[4]);
-    } else
+    else
         return usage();
 
     q = mq_open(CTRL_QUEUE, O_WRONLY | O_NONBLOCK);

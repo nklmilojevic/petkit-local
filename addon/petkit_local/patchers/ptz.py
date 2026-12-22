@@ -39,6 +39,15 @@ there. A reboot clears it, which is the whole uninstall. The file name carries
 the helper's digest, so an add-on update that changes the helper is fetched
 afresh instead of being shadowed by an older copy.
 
+The box runs the helper only after its MD5 matches the one carried in the same
+command, checked on the download before it is kept and on every copy before it
+runs. So a download that was swapped on the network, cut short, or served stale
+is never executed: the helper is exactly as trusted as the `run_cmd` naming it,
+which can already run anything on the box. MD5 because it is the only digest
+the T6's busybox has (no `sha256sum`), and PetKit's own update scripts check
+their images with it too; replacing one fixed, known file would take a second
+preimage, which MD5's known weaknesses do not give.
+
 Where the camera points comes back in every state the box reports, as
 `cameraPosition`: which third of the 180° (0 left, 1 middle, 2 right, from
 `ctrl`'s `pk_motor_curr_location`). The Camera Position sensor reads it; the
@@ -90,19 +99,41 @@ def helper_device_path() -> str:
     return f"/tmp/petkit_ptz_{hashlib.sha256(helper_bytes()).hexdigest()[:8]}"
 
 
+def helper_md5() -> str:
+    """The MD5 the box checks the helper against before it runs it.
+
+    Not `common.md5hex`, which is documented as a transfer check only: this one
+    guards what the box executes (see the module docstring for why MD5).
+    """
+    return hashlib.md5(helper_bytes()).hexdigest()
+
+
 def build_ptz_command(action: str, download_base: str) -> str:
     """The shell command that turns the camera, fetching the helper if needed.
 
-    The download goes to a name unique to this run (`$$`, the shell's pid) and
-    is renamed into place only once it is complete and executable, so a press
-    that arrives while another one is still downloading can neither run nor
-    keep a half-written file. A failed download removes its own leftovers.
+    `$P` is the helper's place on the box and `$M` its MD5. A copy already
+    there runs only if `md5sum` finds `$M`; otherwise it is fetched again. The
+    download goes to a name unique to this run (`$$`, the shell's pid) and is
+    renamed into place only once it is complete, matches `$M` and is
+    executable, so a press that arrives mid-download can neither run nor keep a
+    half-written file, and a failed or mismatched download removes itself. The
+    final check runs on the copy about to execute. `grep` is not anchored with
+    `^`: the 32-character hash cannot occur in the file name after it.
     """
-    path = helper_device_path()
-    part = f"{path}.$$"
-    return (f"[ -x {path} ] || (wget -q -O {part} {download_base}/{HELPER_NAME} "
-            f"&& chmod +x {part} && mv {part} {path} || rm -f {part}); "
-            f"{path} {action}")
+    return (f"P={helper_device_path()}; M={helper_md5()}; "
+            f"md5sum $P | grep -q $M || (wget -q -O $P.$$ {download_base}/{HELPER_NAME} "
+            f"&& md5sum $P.$$ | grep -q $M && chmod +x $P.$$ && mv $P.$$ $P "
+            f"|| rm -f $P.$$); "
+            f"md5sum $P | grep -q $M && $P {action}")
+
+
+def _holds(path: str, data: bytes) -> bool:
+    """Whether the file at `path` is exactly `data`; unreadable counts as no."""
+    try:
+        with open(path, "rb") as f:
+            return f.read() == data
+    except OSError:
+        return False
 
 
 async def send_ptz(device: Device, action: str, bridge: Any, api_url: str) -> tuple[str, str]:
@@ -119,21 +150,27 @@ async def send_ptz(device: Device, action: str, bridge: Any, api_url: str) -> tu
         and the shell command that was sent.
 
     Raises:
-        Refused: The model has no turning camera, the action is unknown, or
-            there is no address to give the box for the helper.
+        Refused: The model has no turning camera, the action is unknown (or
+            not even a string, as a raw panel payload can make it), or there is
+            no usable address to give the box for the helper.
     """
     if device.device_type not in PTZ_DEVICE_TYPES:
         raise Refused(f"{device.device_type} has no turning camera")
-    if action not in ACTIONS:
+    if not isinstance(action, str) or action not in ACTIONS:
         raise Refused(f"unknown camera action {action!r}")
     base = download_base_for(api_url, device.petkit_id)
     if base is None:
-        raise Refused("api_url names no host, so the device cannot fetch the helper")
+        raise Refused("api_url has no usable host and port, so the box cannot fetch the helper")
 
     # Staged on demand rather than at startup: staging lives in /tmp, which an
-    # add-on restart empties, and this is the one place that needs it.
-    if get_staged_path(HELPER_NAME, device.petkit_id) is None:
-        stage_file(HELPER_NAME, helper_bytes(), device.petkit_id)
+    # add-on restart usually empties, and this is the one place that needs it.
+    # Staged again whenever the copy there is not the shipped helper (a /tmp
+    # that outlived an update, or a write cut short), so the route never serves
+    # bytes the command's MD5 would make the box refuse.
+    data = helper_bytes()
+    staged = get_staged_path(HELPER_NAME, device.petkit_id)
+    if staged is None or not _holds(staged, data):
+        stage_file(HELPER_NAME, data, device.petkit_id)
 
     command = build_ptz_command(action, base)
     transport = await send_run_cmd(device, command, bridge)

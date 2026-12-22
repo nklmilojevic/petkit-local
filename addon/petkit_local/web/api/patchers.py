@@ -145,7 +145,7 @@ async def api_patcher_apply(request: web.Request) -> web.Response:
     # Extract host:port from api_url for the device to wget from
     download_base = download_base_for(api_url, did)
     if download_base is None:
-        return web.json_response({"error": "api_url names no host"}, status=500)
+        return web.json_response({"error": "api_url has no usable host and port"}, status=500)
 
     # Launch as a background task — the UI tracks progress via WS events. A
     # patcher run outlives its request by minutes (it sleeps between device

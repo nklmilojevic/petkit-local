@@ -81,7 +81,7 @@ class CommandRouter:
     """
 
     def __init__(self, publisher: HAPublisher, registry: DeviceRegistry,
-                 ble_registry: BLERegistry | None = None) -> None:
+                 ble_registry: BLERegistry | None = None, api_url: str = "") -> None:
         """Wire the router to the publisher that owns it.
 
         Args:
@@ -91,10 +91,15 @@ class CommandRouter:
                 does not hold is an accessory's.
             ble_registry: Omit when the install has no BLE accessories — a
                 command for one is then logged and dropped.
+            api_url: This add-on's base URL, where a T6 fetches its camera
+                helper. Passed in rather than read off the MQTT bridge, which
+                `--no-mqtt` leaves out while camera turns still go out by
+                heartbeat.
         """
         self._publisher = publisher
         self._registry = registry
         self._ble_registry = ble_registry
+        self._api_url = api_url
         # device_id -> {entity.unique_id_suffix: EntityDef}, for routing commands
         self._entity_index: dict[int, dict] = {}
         # Optional real-time downstream sink (the MQTT bridge). Used to push
@@ -257,7 +262,7 @@ class CommandRouter:
             # `send_ptz` makes the same MQTT-or-heartbeat choice itself.
             try:
                 await send_ptz(device, result[1].get("ptz", ""), self._command_sink,
-                               getattr(self._command_sink, "api_url", ""))
+                               self._api_url)
             except Refused as exc:
                 log.warning("Refused camera command for device %d: %s", device_id, exc)
         elif result:
